@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+# 蒸馏的个人数据——绝不入库 (distilled personal data — NEVER commit)
+persona-answers*.json
+persona-record-*.json
+persona-day2-*.json
+sitting1-*.json
+sitting2-*.json
+twin-answers-*.json
+interrogation-*.json
+run-loop*.json

@@ -1,0 +1,26 @@
+{
+  "name": "persona-lab",
+  "version": "0.1.0",
+  "description": "Distill real people into digital twins, instantiate them as interrogatable agents, and measure realness — 蒸馏真人 → 数字分身 → 盘问验真 → 量化评测",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./eval": { "types": "./dist/eval.d.ts", "default": "./dist/eval.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "20.16.11",
+    "typescript": "5.6.3",
+    "vitest": "2.1.8"
+  }
+}
