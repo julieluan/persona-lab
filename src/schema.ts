@@ -26,7 +26,9 @@ export const LengthClass = z.enum(['quip', 'short', 'long']);
  *  logs yields the cold register, which reads as MORE AI-like to a human — fatal
  *  for an interrogation agent that must pass as human talking to a human. */
 // to_stranger = an interrogating client (not the warm friend register, not cold to_ai).
-export const Register = z.enum(['to_ai', 'to_human', 'to_leader', 'to_stranger']);
+// to_public = 台上档(公众人物的演讲/长文/播客语料全是这一档 — 公开语料蒸馏的
+// 已知边界: 只有台上的 ta, 没有私下档; 见 docs/vc-pilot-runbook.md)。
+export const Register = z.enum(['to_ai', 'to_human', 'to_leader', 'to_stranger', 'to_public']);
 
 export const VoiceSample = z.object({
   text: z.string(),
@@ -131,6 +133,30 @@ export const RelationalLayer = z.object({
   register_notes: z.record(z.string()), // to_ai / to_human / to_leader
 });
 
+/** ⑨ latent traits — Subjective-World-Model dims (v2.4, 借鉴 interview-trust-layer
+ *  的 SWM/deriveStance 思路): "建模这个人, 不是建模 ta 对某题的答案"。陌生问题的
+ *  立场从这些维度推导, 而不是查固定 stance 表 — 这是 stance 域隔离的另一半:
+ *  固定立场管"答过的域", 维度推导管"没答过的域"。
+ *  Dreamer 纪律: score ∈ [-1,1] 且每维 ≥1 条 verbatim 证据, 无证据就别写这一维
+ *  (进 coverage_gaps) — 八个标准维见 SWM_DIMENSIONS, 蒸馏者可加自定义维。 */
+export const SWM_DIMENSIONS = [
+  'economicIdeology', //  -1 求稳保障 … +1 市场/机会导向
+  'institutionalTrust', // -1 深度不信任 … +1 信任体制/平台
+  'antiElite', //          0 … +1 反感权威/精英
+  'selfReliance', //       0 … +1 凭本事/自己扛
+  'riskPreference', //     0 … +1 喜欢变化/上行空间
+  'riskAversion', //       0 … +1 防御性/怕损失
+  'fairnessVsLiberty', //  -1 自由优先 … +1 公平优先
+  'inGroupLoyalty', //     0 … +1 自己人意识
+] as const;
+
+export const LatentTrait = z.object({
+  score: z.number().min(-1).max(1),
+  evidence: z.array(z.string()).min(1), // 无证据不打分 — 和 spine 同纪律
+});
+export const LatentTraits = z.record(z.string(), LatentTrait);
+export type LatentTraits = z.infer<typeof LatentTraits>;
+
 /** A fully-laddered reasoning chain for ONE real decision: 决定 → 为什么 → 为什么
  *  → root. Captures the thinking PATH, not just the choice — two people can pick the
  *  same option via entirely different chains. Science note (Nisbett & Wilson 1977):
@@ -212,6 +238,8 @@ export const PersonaRecord = z.object({
   relational: RelationalLayer.optional(),
   causal_spine: CausalSpine.optional(),
   why_chains: z.array(WhyChain).default([]),
+  /** ⑨ SWM dims — novel-question stance derivation (v2.4); 无证据的维不许写。 */
+  latent_traits: LatentTraits.optional(),
 
   // —— reserved for prediction-layer coupling (write-only this round) ——
   stanceCache: z.record(z.any()).optional(),

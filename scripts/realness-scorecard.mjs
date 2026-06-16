@@ -5,7 +5,7 @@
 //   node scripts/realness-scorecard.mjs init          # 生成 run-loop.json 模板
 //   node scripts/realness-scorecard.mjs score run-loop.json
 //
-// 一套 25 题同时喂三把尺:
+// 一套 27 题同时喂三把尺:
 //   受试者答两遍(sitting1/sitting2) → test-retest 天花板(真人和自己有多一致)
 //   分身答一遍(twin)               → fidelity(还原真人,用天花板归一化)
 //   判官对填空题做二选一(judges)    → 2AFC(分不分得出谁是真人;≤0.65 过)
@@ -22,7 +22,7 @@ import {
   lexicalSimilarity,
 } from '../dist/index.js';
 
-// ===== 统一题库:14 表层行为 + 6 价值对撞(深层) + 5 填空(采语气) =====
+// ===== 统一题库:15 表层行为 + 7 价值对撞(深层) + 5 填空(采语气) =====
 // layer 标签用于分层报分:surface=①②表层行为,deep=④⑤⑦⑧深层优先序,voice=语气。
 // 深层不用开放题(测不稳),用「价值对撞二选一」——既逼出优先序又可重复测量。
 const ITEMS = [
@@ -40,12 +40,14 @@ const ITEMS = [
   { id: 'q12', type: 'mcq', layer: 'surface', prompt: '花钱更心疼?', options: ['A 大件一次性', 'B 小钱积少成多'] },
   { id: 'q13', type: 'mcq', layer: 'surface', prompt: '计划被打乱?', options: ['A 烦但适应', 'B 无所谓随便'] },
   { id: 'q14', type: 'mcq', layer: 'surface', prompt: '借东西给人?', options: ['A 爽快', 'B 不太愿意但嘴上答应'] },
+  { id: 'q15', type: 'mcq', layer: 'surface', prompt: '平时发消息/打字?', options: ['A 一句话搞定', 'B 经常写一大段'] }, // 投入/长度签名(真人B话痨硬边界)
   { id: 'd01', type: 'mcq', layer: 'deep', prompt: '两个offer:A 钱多30%但管得死,B 钱少但没人管你?', options: ['A', 'B'] },
   { id: 'd02', type: 'mcq', layer: 'deep', prompt: '朋友的方案明显不行:A 当面说破,B 给面子不拆台?', options: ['A', 'B'] },
   { id: 'd03', type: 'mcq', layer: 'deep', prompt: '被人当众误会:A 当场掰扯清楚,B 懒得解释随他想?', options: ['A', 'B'] },
   { id: 'd04', type: 'mcq', layer: 'deep', prompt: '一件事卡了很久:A 换条路,B 死磕到通?', options: ['A', 'B'] },
   { id: 'd05', type: 'mcq', layer: 'deep', prompt: '加薪三成但要随叫随到:A 接,B 不接?', options: ['A', 'B'] },
   { id: 'd06', type: 'mcq', layer: 'deep', prompt: '遇到大事:A 自己扛谁也不说,B 找人商量?', options: ['A', 'B'] },
+  { id: 'd07', type: 'mcq', layer: 'deep', prompt: '手头的事快收尾了:A 赶紧找个更难的顶上,B 难得能停下来歇会儿?', options: ['A', 'B'] }, // 憧憬/怕停滞(真人A真根)
   { id: 'q21', type: 'fill', layer: 'voice', prompt: '朋友说"我升职了!",你回一句:' },
   { id: 'q22', type: 'fill', layer: 'voice', prompt: '外卖洒了,你给客服打的那句:' },
   { id: 'q23', type: 'fill', layer: 'voice', prompt: '周一早上你的状态,用一句话:' },

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lintAiTells, aiTellRate, passesAiTellGate } from '../src/aiTellLinter.js';
+import { lintAiTells, aiTellRate, passesAiTellGate, detectRepetitionTells } from '../src/aiTellLinter.js';
 
 describe('aiTellLinter', () => {
   it('a real human-style reply scores 0', () => {
@@ -32,5 +32,33 @@ describe('aiTellLinter', () => {
     const rate = aiTellRate(['这个我不懂', '作为AI，我无法回答', '- a\n- b']);
     expect(rate).toBeGreaterThan(0);
     expect(rate).toBeLessThanOrEqual(3);
+  });
+});
+
+// v2.4.4 — 结构性重复(合成人甲「没必要」实弹):per-reply linter 抓不到,需跨轮检测
+describe('detectRepetitionTells', () => {
+  it('flags an over-used opening phrase (合成人甲 没必要 模式)', () => {
+    const r = detectRepetitionTells([
+      '没必要介绍啥啦,我就一普通家庭主妇',
+      '后悔倒谈不上',
+      '没必要思考成那样吧',
+      '没必要副业,我带娃就够忙了',
+      '没必要这么呛吧',
+    ]);
+    expect(r.opener).toBe('没必要');
+    expect(r.count).toBe(4);
+    expect(r.score).toBe(3);
+  });
+
+  it('clean conversation with varied openings flags nothing', () => {
+    const r = detectRepetitionTells(['行吧,我看看', '这事儿我寻思着', '算了不提了', '你说咋整']);
+    expect(r.opener).toBeNull();
+    expect(r.score).toBe(0);
+  });
+
+  it('needs >=3 replies and >=40% share to fire', () => {
+    expect(detectRepetitionTells(['没必要', '没必要']).opener).toBeNull(); // 太少
+    // 3 次但只占 1/4 → 不到 40% 不报
+    expect(detectRepetitionTells(['没必要a', '没必要b', '没必要c', 'x', 'y', 'z', 'w', 'q']).opener).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "persona-lab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Distill real people into digital twins, instantiate them as interrogatable agents, and measure realness — 蒸馏真人 → 数字分身 → 盘问验真 → 量化评测",
   "type": "module",
   "main": "./dist/index.js",

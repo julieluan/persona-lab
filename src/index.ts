@@ -6,12 +6,22 @@
 export * from './schema.js';
 export { assessRealnessReadiness, spineGroundedness, type ReadinessReport } from './readiness.js';
 export {
+  auditLeakage,
+  splitHeldOut,
+  auditHeldOutLeakage,
+  type Leak,
+  type LeakageReport,
+} from './leakage.js';
+export { voiceFidelity, voiceDistance, type VoiceFidelity } from './voice.js';
+export {
   lintAiTells,
   aiTellRate,
   passesAiTellGate,
+  detectRepetitionTells,
   type AiTellCategory,
   type AiTellHit,
   type AiTellResult,
+  type RepetitionResult,
 } from './aiTellLinter.js';
 export {
   buildRoleplaySystemPrompt,
@@ -41,6 +51,7 @@ export {
 export {
   buildMemoryChunks,
   retrieveMemory,
+  precomputeChunkEmbeddings,
   renderGroundingBlock,
   buildTurnContext,
   detectProbeHits,
@@ -50,6 +61,8 @@ export {
   type TurnOptions,
   type MemoryChunk,
   type Embedder,
+  type BatchEmbedder,
+  type ChunkLayer,
   type RetrieveOptions,
   type RetrievedChunk,
 } from './rag.js';

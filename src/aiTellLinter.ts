@@ -61,6 +61,48 @@ export function aiTellRate(replies: string[]): number {
   return replies.reduce((a, r) => a + lintAiTells(r).score, 0) / replies.length;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Structural repetition (v2.4.4) — a CONVERSATION-level tell the per-reply linter
+// is blind to. 合成人甲 实弹: 6/8 轮以「没必要」起句(而「没必要」全档只出现 1 次,
+// 是模型把对话历史里的口头禅自我放大了)。真人开头会变花样;连用同一起句词=机器味。
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface RepetitionResult {
+  opener: string | null; // the over-used opening signature, or null if fine
+  count: number; // how many replies start with it
+  total: number;
+  score: number; // repeats beyond the first (0 = clean)
+}
+
+/** First ~3 non-punctuation chars as an opening signature (CJK-friendly:
+ *  catches 2-3 字口头禅 like 「没必要」「我觉得」「说白了」). */
+function openerOf(text: string): string {
+  const stripped = text.trim().replace(/^[\s，。、,.!！?？:：;；"'「『（(]+/, '');
+  return stripped.slice(0, 3).toLowerCase();
+}
+
+/** Flag when one opening phrase dominates the replies (≥minRepeat times AND
+ *  ≥40% of turns). Needs ≥3 replies to mean anything. */
+export function detectRepetitionTells(
+  replies: string[],
+  opts: { minRepeat?: number; share?: number } = {},
+): RepetitionResult {
+  const total = replies.length;
+  if (total < 3) return { opener: null, count: 0, total, score: 0 };
+  const minRepeat = opts.minRepeat ?? 3;
+  const share = opts.share ?? 0.4;
+  const counts = new Map<string, number>();
+  for (const r of replies) {
+    const o = openerOf(r);
+    if (o) counts.set(o, (counts.get(o) ?? 0) + 1);
+  }
+  let opener: string | null = null;
+  let count = 0;
+  for (const [o, c] of counts) if (c > count) ((opener = o), (count = c));
+  const flagged = count >= minRepeat && count / total >= share;
+  return flagged ? { opener, count, total, score: count - 1 } : { opener: null, count: 0, total, score: 0 };
+}
+
 /** Convenience gate: does this reply pass (<= maxHits assistant-isms)? */
 export function passesAiTellGate(text: string, maxHits = 0): boolean {
   return lintAiTells(text).score <= maxHits;

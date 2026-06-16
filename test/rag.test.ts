@@ -14,9 +14,10 @@ import { PersonaRecord } from '../src/schema.js';
 import { samplePersona } from './fixture.js';
 
 describe('rag — memory chunks', () => {
-  it('builds chunks from every grounding bucket with correct source tags', () => {
+  it('builds knowledge chunks from every grounding bucket with correct source tags', () => {
     const chunks = buildMemoryChunks(samplePersona);
-    expect(chunks.length).toBe(samplePersona.data.transcript_chunks.length);
+    const knowledge = chunks.filter((c) => c.layer === 'knowledge');
+    expect(knowledge.length).toBe(samplePersona.data.transcript_chunks.length);
     expect(chunks.every((c) => c.source === 'deep_interview')).toBe(true);
 
     const vc = PersonaRecord.parse({
@@ -28,6 +29,16 @@ describe('rag — memory chunks', () => {
     const vcChunks = buildMemoryChunks(vc);
     expect(vcChunks[0]!.source).toBe('public_corpus');
   });
+
+  // v2.4 — judgment layer (借鉴 interview-trust-layer 实测: 判断层才是验真真正吃的层)
+  it('builds judgment chunks from stance/belief/spine/reflections/why_chains', () => {
+    const chunks = buildMemoryChunks(samplePersona);
+    const judgment = chunks.filter((c) => c.layer === 'judgment');
+    expect(judgment.length).toBeGreaterThan(0);
+    expect(judgment.some((c) => c.text.includes('某记账App'))).toBe(true); // stance → judgment
+    // judgment chunks默认 importance 高于 knowledge 的默认中位
+    expect(judgment.every((c) => (c.importance ?? 5) >= 6)).toBe(true);
+  });
 });
 
 describe('rag — retrieval (lexical fallback, CJK-aware)', () => {
@@ -37,10 +48,22 @@ describe('rag — retrieval (lexical fallback, CJK-aware)', () => {
     expect(top[0]!.chunk.text).toContain('注册');
   });
 
-  it('respects k and returns [] for empty memory', async () => {
+  it('respects k on an on-topic query and returns [] for empty memory', async () => {
     const chunks = buildMemoryChunks(samplePersona);
-    expect((await retrieveMemory('随便问问', chunks, { k: 1 })).length).toBe(1);
+    expect((await retrieveMemory('注册流程', chunks, { k: 1 })).length).toBe(1);
     expect(await retrieveMemory('x', [], {})).toEqual([]);
+  });
+
+  // v2.4 — threshold floor: 弱检索宁可不注入(实测 5.11 档 = 唯一比不做还差的)
+  it('injects NOTHING when no chunk clears the relevance floor', async () => {
+    const chunks = buildMemoryChunks(samplePersona);
+    expect(await retrieveMemory('量子色动力学微扰展开', chunks, { k: 3 })).toEqual([]);
+  });
+
+  it('keeps at least one judgment chunk in top-k when one cleared the floor', async () => {
+    const chunks = buildMemoryChunks(samplePersona);
+    const top = await retrieveMemory('记账App到底好不好用', chunks, { k: 2 });
+    expect(top.some((r) => r.chunk.layer === 'judgment')).toBe(true);
   });
 
   it('uses embeddings when an embedder is provided', async () => {
@@ -69,9 +92,17 @@ describe('rag — grounding block & per-turn context', () => {
     expect(renderGroundingBlock([], 'open')).toBe('');
   });
 
+  // v2.4.5 — 真人A day2:禁止把检索语料整句跨语境硬搬(本人当场识破)
+  it('grounding block forbids verbatim cross-context transplant', async () => {
+    const chunks = buildMemoryChunks(samplePersona);
+    const top = await retrieveMemory('注册', chunks, { k: 2 });
+    expect(renderGroundingBlock(top, 'open')).toMatch(/素材.*不是.*台词|整句搬/);
+    expect(renderGroundingBlock(top, 'restate_only')).toMatch(/整句搬/);
+  });
+
   it('buildTurnContext combines anti-drift re-injection + grounding', async () => {
     const chunks = buildMemoryChunks(samplePersona);
-    const top = await retrieveMemory('省时间', chunks, { k: 2 });
+    const top = await retrieveMemory('注册流程', chunks, { k: 2 });
     const ctx = buildTurnContext(samplePersona, top);
     expect(ctx).toMatch(/stay in character/); // re-injection
     expect(ctx).toMatch(/资料/); // grounding block
@@ -118,5 +149,21 @@ describe('rag — pressure awareness (content trigger + capped fatigue)', () => 
   it('adds a single capped fatigue note after the threshold, not before', () => {
     expect(buildTurnContext(probePersona, [], { turnIndex: 3 })).not.toMatch(/聊很久了/);
     expect(buildTurnContext(probePersona, [], { turnIndex: 20 })).toMatch(/聊很久了/);
+  });
+
+  // v2.4.4 — dynamic anti-echo: name & ban an over-used opener this turn
+  it('injects a dynamic anti-echo note naming the over-used opener', () => {
+    const ctx = buildTurnContext(probePersona, [], {
+      priorReplies: ['没必要这样', '没必要啊', '没必要折腾'],
+    });
+    expect(ctx).toMatch(/换个开头/);
+    expect(ctx).toContain('没必要');
+  });
+
+  it('stays quiet when openings are varied', () => {
+    const ctx = buildTurnContext(probePersona, [], {
+      priorReplies: ['行吧', '我寻思着', '算了'],
+    });
+    expect(ctx).not.toMatch(/换个开头/);
   });
 });
